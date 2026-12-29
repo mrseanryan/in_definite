@@ -17,9 +17,12 @@ fn main() {
         process::exit(1);
     });
 
-    let result = in_definite::get_a_or_an(&config.word);
-
-    println!("{} {}", result, config.word);
+    let article = in_definite::get_a_or_an_for_noun(&config.word);
+    if article.is_empty() {
+        println!("{}", config.word);
+    } else {
+        println!("{} {}", article, config.word);
+    }
 }
 
 struct Config {
