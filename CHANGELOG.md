@@ -1,9 +1,11 @@
 ## [Unreleased] - ReleaseDate
 ### Added
 
+- Add `get_a_or_an_for_noun` and `is_an_for_noun` to omit the article for common English plurals.
 
 ### Changed
 
+- The local command line tool now prints plural nouns without an article.
 
 ## [1.1.2] - 2025-09-06
 ### Changed

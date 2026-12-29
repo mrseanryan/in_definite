@@ -41,6 +41,18 @@ pub fn get_a_or_an(word: &str) -> &str {
     get_a_or_an_options(word, &Options::default())
 }
 
+/// Get the article for a noun or simple noun phrase. Return an empty string
+/// for a likely plural. See `is_an_for_noun` for the limits of detection.
+///
+/// ```
+/// assert_eq!("", in_definite::get_a_or_an_for_noun("shoes"));
+/// assert_eq!("", in_definite::get_a_or_an_for_noun("French Fries"));
+/// assert_eq!("an", in_definite::get_a_or_an_for_noun("old shoe"));
+/// ```
+pub fn get_a_or_an_for_noun(noun: &str) -> &'static str {
+    article_text(noun, is_an_for_noun(noun))
+}
+
 /// Get 'a' or 'an' to match the given word, with options.
 ///
 /// # Examples
@@ -68,16 +80,17 @@ pub fn get_a_or_an(word: &str) -> &str {
 /// assert_eq!("An", result);
 /// ```
 pub fn get_a_or_an_options(word: &str, options: &Options) -> &'static str {
-    if word.trim().len() == 0 {
-        return "";
-    }
-
-    let is_an = is_an_options(word, options);
-
-    core_is_an::a_or_an_capitalized_to_match(is_an, string_helper::get_first_word(word))
+    article_text(word, is_an_options(word, options))
 }
 
-/// Returns true if the given word should be used with 'an' (not 'a').
+fn article_text(word: &str, article: Is) -> &'static str {
+    match article {
+        Is::None => "",
+        _ => core_is_an::a_or_an_capitalized_to_match(article, string_helper::get_first_word(word)),
+    }
+}
+
+/// Choose `Is::An` or `Is::A` without checking for plurals. Empty input gives `Is::None`.
 ///
 /// # Examples
 ///
@@ -102,6 +115,31 @@ pub fn get_a_or_an_options(word: &str, options: &Options) -> &'static str {
 /// ```
 pub fn is_an(word: &str) -> Is {
     is_an_options(word, &Options::default())
+}
+
+/// Return `Is::None` for a likely plural, otherwise choose the article as in `is_an`.
+///
+/// This checks the last word of a simple noun phrase (or the word before "of")
+/// for common plural endings and irregular forms. It cannot disambiguate words
+/// like "sheep" or parse arbitrary sentences. Use `is_an` when an article is
+/// already required.
+///
+/// ```
+/// use in_definite::{is_an_for_noun, Is};
+///
+/// assert_eq!(Is::None, is_an_for_noun("children"));
+/// assert_eq!(Is::A, is_an_for_noun("child"));
+/// ```
+pub fn is_an_for_noun(noun: &str) -> Is {
+    if rules::rule_plurals::is_plural(noun)
+        || !string_helper::get_first_word(noun)
+            .chars()
+            .any(|character| character.is_alphanumeric())
+    {
+        return Is::None;
+    }
+
+    is_an(noun)
 }
 
 /// Get 'a' or 'an' to match the given word, with options.
@@ -164,6 +202,73 @@ mod tests {
     fn all_whitespace() {
         assert_eq!("", get_a_or_an("   "));
         assert_eq!(Is::None, is_an("   "));
+    }
+
+    #[test]
+    fn plurals_have_no_indefinite_article() {
+        for noun in &[
+            "shoes",
+            "French Fries",
+            "  red apples  ",
+            "boxes",
+            "cities",
+            "knives",
+            "heirs",
+            "heiresses",
+            "honors",
+            "children",
+            "women",
+            "mice",
+            "geese",
+            "pairs of shoes",
+            "boxes of tea",
+            "CPUs",
+            "users!",
+            "teachers'",
+            "teachers’",
+            "menus",
+            "taxis",
+        ] {
+            assert_eq!("", get_a_or_an_for_noun(noun), "{}", noun);
+            assert_eq!(Is::None, is_an_for_noun(noun), "{}", noun);
+        }
+    }
+
+    #[test]
+    fn no_article_without_a_noun() {
+        for input in &["", "  ", ".", "...", " , "] {
+            assert_eq!("", get_a_or_an_for_noun(input));
+            assert_eq!(Is::None, is_an_for_noun(input));
+        }
+    }
+
+    #[test]
+    fn singular_nouns_keep_the_original_article() {
+        for noun in &[
+            "shoe",
+            "old shoe",
+            "Heir",
+            "unicorn",
+            "class",
+            "bus",
+            "analysis",
+            "lens",
+            "series",
+            "GPS",
+            "heir's",
+            "aunt’s",
+            "pair of shoes",
+            "US",
+            "s",
+            "1800",
+            "upas",
+            "eugenics",
+            "glass of water",
+            "sheep",
+        ] {
+            assert_eq!(get_a_or_an(noun), get_a_or_an_for_noun(noun), "{}", noun);
+            assert_eq!(is_an(noun), is_an_for_noun(noun), "{}", noun);
+        }
     }
 
     macro_rules! tests {
